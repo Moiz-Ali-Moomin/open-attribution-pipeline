@@ -33,9 +33,9 @@ jobs:
 
     - name: Build Docker Image
       run: |
-        docker build . --file Dockerfile --tag openattribution-pipeline:latest
+        docker build . --file Dockerfile --tag data-engineer-pipeline:latest
 
     - name: Test Docker Image
       run: |
         # Simple test to verify the image runs and imports dependencies
-        docker run --rm openattribution-pipeline:latest python -c "import pyspark; import airflow; print('Image integrity check passed')"
+        docker run --rm data-engineer-pipeline:latest python -c "import pyspark; import airflow; print('Image integrity check passed')"

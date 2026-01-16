@@ -34,7 +34,7 @@ services:
   # Processing (Apache Spark)
   # -----------------------------
   spark-master:
-    image: bitnami/spark:latest
+    image: apache/spark:3.5.0
     container_name: spark-master
     environment:
       - SPARK_MODE=master
@@ -47,7 +47,7 @@ services:
       - "7077:7077"
 
   spark-worker:
-    image: bitnami/spark:latest
+    image: apache/spark:3.5.0
     container_name: spark-worker
     environment:
       - SPARK_MODE=worker
@@ -74,7 +74,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
 
   airflow-init:
-    image: apache/airflow:2.7.1
+    image: data-engineer-pipeline:latest
     environment:
       - AIRFLOW__CORE__EXECUTOR=LocalExecutor
       - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://airflow:airflow@postgres/airflow
@@ -89,7 +89,7 @@ services:
     command: version
 
   airflow-webserver:
-    image: apache/airflow:2.7.1
+    image: data-engineer-pipeline:latest
     container_name: airflow-webserver
     restart: always
     depends_on:
@@ -117,7 +117,7 @@ services:
       retries: 5
 
   airflow-scheduler:
-    image: apache/airflow:2.7.1
+    image: data-engineer-pipeline:latest
     container_name: airflow-scheduler
     restart: always
     depends_on:

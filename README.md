@@ -79,19 +79,19 @@ We also support deploying to a local Kubernetes cluster (Minikube / Docker Deskt
 
 ### 1. Build the Project Image
 ```bash
-docker build -t openattribution-pipeline:latest .
+docker build -t data-engineer-pipeline:latest .
 ```
 
 > **Note for K3s Users:**
 > K3s cannot see your local Docker images by default. You must export and import it:
 > ```bash
 > # Save image to tar
-> docker save openattribution-pipeline:latest -o pipeline.tar
+> docker save data-engineer-pipeline:latest -o pipeline.tar
 >
 > # Import into K3s
 > sudo k3s ctr images import pipeline.tar
 > ```
-> *(If using **k3d**, run `k3d image import openattribution-pipeline:latest -c <cluster-name>`)
+> *(If using **k3d**, run `k3d image import data-engineer-pipeline:latest -c <cluster-name>`)
 
 ### 2. Deploy Manifests
 ```bash

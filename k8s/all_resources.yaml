@@ -116,10 +116,13 @@ spec:
     spec:
       containers:
       - name: spark-master
-        image: bitnami/spark:latest
+        image: apache/spark:3.5.0
+        command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master"]
         env:
-        - name: SPARK_MODE
-          value: "master"
+        - name: SPARK_MASTER_PORT
+          value: "7077"
+        - name: SPARK_MASTER_WEBUI_PORT
+          value: "8080"
         ports:
         - containerPort: 8080
         - containerPort: 7077
@@ -155,12 +158,8 @@ spec:
     spec:
       containers:
       - name: spark-worker
-        image: bitnami/spark:latest
-        env:
-        - name: SPARK_MODE
-          value: "worker"
-        - name: SPARK_MASTER_URL
-          value: "spark://spark-master:7077"
+        image: apache/spark:3.5.0
+        command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
 
 ---
 # 4. Metabase (BI)
@@ -221,12 +220,12 @@ spec:
         # This image will be built locally.
         # If using Minikube: 'eval $(minikube docker-env)' before build
         # If using Docker Desktop: it's shared automatically.
-        image: openattribution-pipeline:latest 
+        image: data-engineer-pipeline:latest 
         imagePullPolicy: IfNotPresent 
         args: ["standalone"] # Airflow standalone runs scheduler, webserver, triggerer
         env:
         - name: AIRFLOW__CORE__EXECUTOR
-          value: "LocalExecutor"
+          value: "SequentialExecutor"
         - name: AIRFLOW__CORE__SQL_ALCHEMY_CONN
           value: "sqlite://///opt/airflow/airflow.db" # SQLite is file for demo simplicity
         - name: AIRFLOW__CORE__LOAD_EXAMPLES
