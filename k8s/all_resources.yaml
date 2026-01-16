@@ -1,0 +1,283 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: data-engineering
+
+---
+# 1. MinIO
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minio
+  namespace: data-engineering
+spec:
+  selector:
+    matchLabels:
+      app: minio
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: minio
+    spec:
+      containers:
+      - name: minio
+        image: minio/minio:latest
+        args:
+        - server
+        - /data
+        - --console-address
+        - ":9001"
+        env:
+        - name: MINIO_ROOT_USER
+          value: "minioadmin"
+        - name: MINIO_ROOT_PASSWORD
+          value: "minioadmin"
+        ports:
+        - containerPort: 9000
+        - containerPort: 9001
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: minio
+  namespace: data-engineering
+spec:
+  type: NodePort
+  ports:
+    - port: 9000
+      targetPort: 9000
+      nodePort: 30000
+      name: api
+    - port: 9001
+      targetPort: 9001
+      nodePort: 30001
+      name: console
+  selector:
+    app: minio
+
+---
+# 2. Postgres (BI Database)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres-bi
+  namespace: data-engineering
+spec:
+  selector:
+    matchLabels:
+      app: postgres-bi
+  template:
+    metadata:
+      labels:
+        app: postgres-bi
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:13
+        env:
+        - name: POSTGRES_USER
+          value: "postgres"
+        - name: POSTGRES_PASSWORD
+          value: "mysecretpassword"
+        - name: POSTGRES_DB
+          value: "bi_db"
+        ports:
+        - containerPort: 5432
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-bi
+  namespace: data-engineering
+spec:
+  ports:
+  - port: 5432
+  selector:
+    app: postgres-bi
+
+---
+# 3. Spark Master & Worker
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spark-master
+  namespace: data-engineering
+spec:
+  selector:
+    matchLabels:
+      app: spark-master
+  template:
+    metadata:
+      labels:
+        app: spark-master
+    spec:
+      containers:
+      - name: spark-master
+        image: bitnami/spark:latest
+        env:
+        - name: SPARK_MODE
+          value: "master"
+        ports:
+        - containerPort: 8080
+        - containerPort: 7077
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: spark-master
+  namespace: data-engineering
+spec:
+  ports:
+  - port: 7077
+    name: spark
+  - port: 8080
+    name: web
+  selector:
+    app: spark-master
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spark-worker
+  namespace: data-engineering
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: spark-worker
+  template:
+    metadata:
+      labels:
+        app: spark-worker
+    spec:
+      containers:
+      - name: spark-worker
+        image: bitnami/spark:latest
+        env:
+        - name: SPARK_MODE
+          value: "worker"
+        - name: SPARK_MASTER_URL
+          value: "spark://spark-master:7077"
+
+---
+# 4. Metabase (BI)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: metabase
+  namespace: data-engineering
+spec:
+  selector:
+    matchLabels:
+      app: metabase
+  template:
+    metadata:
+      labels:
+        app: metabase
+    spec:
+      containers:
+      - name: metabase
+        image: metabase/metabase:latest
+        ports:
+        - containerPort: 3000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: metabase
+  namespace: data-engineering
+spec:
+  type: NodePort
+  ports:
+  - port: 3000
+    targetPort: 3000
+    nodePort: 30003
+  selector:
+    app: metabase
+
+---
+# 5. Airflow (Simplified for Demo)
+# Note: In prod use Official Helm Chart. This is a monolithic pod for ease of local deployment.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: airflow
+  namespace: data-engineering
+spec:
+  selector:
+    matchLabels:
+      app: airflow
+  template:
+    metadata:
+      labels:
+        app: airflow
+    spec:
+      serviceAccountName: airflow-sa
+      containers:
+      - name: airflow
+        # This image will be built locally.
+        # If using Minikube: 'eval $(minikube docker-env)' before build
+        # If using Docker Desktop: it's shared automatically.
+        image: openattribution-pipeline:latest 
+        imagePullPolicy: IfNotPresent 
+        args: ["standalone"] # Airflow standalone runs scheduler, webserver, triggerer
+        env:
+        - name: AIRFLOW__CORE__EXECUTOR
+          value: "LocalExecutor"
+        - name: AIRFLOW__CORE__SQL_ALCHEMY_CONN
+          value: "sqlite://///opt/airflow/airflow.db" # SQLite is file for demo simplicity
+        - name: AIRFLOW__CORE__LOAD_EXAMPLES
+          value: "False"
+        - name: AIRFLOW_ADMIN_USER
+          value: "admin"
+        - name: AIRFLOW_ADMIN_PASSWORD
+          value: "admin"
+        ports:
+        - containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: airflow
+  namespace: data-engineering
+spec:
+  type: NodePort
+  ports:
+  - port: 8080
+    targetPort: 8080
+    nodePort: 30002
+  selector:
+    app: airflow
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: airflow-sa
+  namespace: data-engineering
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: airflow-role
+  namespace: data-engineering
+rules:
+- apiGroups: [""]
+  resources: ["pods", "pods/exec", "pods/log"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: airflow-rb
+  namespace: data-engineering
+subjects:
+- kind: ServiceAccount
+  name: airflow-sa
+  namespace: data-engineering
+roleRef:
+  kind: Role
+  name: airflow-role
+  apiGroup: rbac.authorization.k8s.io
