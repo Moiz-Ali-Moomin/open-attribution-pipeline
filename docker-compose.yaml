@@ -34,7 +34,7 @@ services:
   # Processing (Apache Spark)
   # -----------------------------
   spark-master:
-    image: apache/spark:3.5.0
+    image: apache/spark:3.5.8
     container_name: spark-master
     environment:
       - SPARK_MODE=master
@@ -47,7 +47,7 @@ services:
       - "7077:7077"
 
   spark-worker:
-    image: apache/spark:3.5.0
+    image: apache/spark:3.5.8
     container_name: spark-worker
     environment:
       - SPARK_MODE=worker

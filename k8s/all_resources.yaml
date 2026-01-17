@@ -116,7 +116,7 @@ spec:
     spec:
       containers:
       - name: spark-master
-        image: apache/spark:3.5.0
+        image: apache/spark:3.5.8
         command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master"]
         env:
         - name: SPARK_MASTER_PORT
@@ -158,8 +158,16 @@ spec:
     spec:
       containers:
       - name: spark-worker
-        image: apache/spark:3.5.0
+        image: apache/spark:3.5.8
         command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
+        env:
+        - name: SPARK_WORKER_MEMORY
+          value: "2G"
+        resources:
+          requests:
+            memory: "2Gi"
+          limits:
+            memory: "2.5Gi"
 
 ---
 # 4. Metabase (BI)

@@ -35,14 +35,26 @@ generate_task = BashOperator(
 # We need to ensure the spark-submit command targets the K8s service DNS.
 spark_master = "spark://spark-master:7077"
 script_path = "/opt/airflow/dags/spark_jobs/attribution_logic.py"
-# We need the postgres driver. We downloaded it to /opt/airflow/postgresql-42.2.18.jar in Dockerfile
-driver_path = "/opt/airflow/postgresql-42.2.18.jar"
-
 spark_submit_cmd = f"""
-export SPARK_HOME=$(python -c "import pyspark; print(pyspark.__path__[0])")
+export SPARK_HOME=/opt/spark
+export AWS_ACCESS_KEY_ID=minioadmin
+export AWS_SECRET_ACCESS_KEY=minioadmin
+export S3_ENDPOINT=http://minio:9000
+
 $SPARK_HOME/bin/spark-submit \
   --master {spark_master} \
-  --jars {driver_path} \
+  --conf spark.hadoop.fs.s3a.endpoint=$S3_ENDPOINT \
+  --conf spark.hadoop.fs.s3a.path.style.access=true \
+  --conf spark.hadoop.fs.s3a.aws.credentials.provider=org.apache.hadoop.fs.s3a.SimpleAWSCredentialsProvider \
+  --conf spark.serializer=org.apache.spark.serializer.KryoSerializer \
+  --conf spark.hadoop.fs.s3a.connection.ssl.enabled=false \
+  --conf spark.executor.memory=2g \
+  --conf spark.executor.cores=1 \
+  --conf spark.network.timeout=300s \
+  --conf spark.executor.heartbeatInterval=60s \
+  --conf spark.driver.host=$(hostname -i) \
+  --conf spark.driver.bindAddress=0.0.0.0 \
+  --jars /opt/airflow/postgresql-42.2.18.jar,/opt/airflow/hadoop-aws-3.3.4.jar,/opt/airflow/aws-java-sdk-bundle-1.12.262.jar \
   {script_path}
 """
 
